@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routes import analysis, matches, standings, teams
+from app.routes import analysis, matches, ms_brain, standings, teams
 
 settings = get_settings()
 
@@ -44,6 +44,7 @@ app.add_middleware(
 
 app.include_router(matches.router)
 app.include_router(analysis.router)
+app.include_router(ms_brain.router)
 app.include_router(teams.router)
 app.include_router(standings.router)
 
@@ -58,6 +59,8 @@ def home():
             "GET /api/matches",
             "GET /api/matches/competitions",
             "GET /api/analysis/{match_id}",
+            "POST /api/ai/predict",
+            "GET /api/ai/capabilities",
             "GET /api/teams/{team_id}",
             "GET /api/standings/{competition_code}",
         ],
