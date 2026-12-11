@@ -41,7 +41,15 @@ export default function MatchesPage() {
 
       {error && (
         <div className="bg-red-900/30 border border-red-700 text-red-200 rounded-lg p-4">
-          {error}
+          <p>{error}</p>
+          <a
+            className="underline mt-2 inline-block text-sm"
+            href="/api/matches/data-status"
+            target="_blank"
+            rel="noreferrer"
+          >
+            فحص إعدادات جلب البيانات (بلا استهلاك API)
+          </a>
         </div>
       )}
 

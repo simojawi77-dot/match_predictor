@@ -1,15 +1,37 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// Same-origin API by default. Next.js proxies /api to the backend.
+// For static-only hosting, set NEXT_PUBLIC_API_URL to the real public
+// backend URL *at build time* (never point users to localhost).
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
-  if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(detail || `Request failed: ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      headers: { "Content-Type": "application/json" },
+      ...options,
+    });
+  } catch {
+    throw new Error(
+      "تعذر الاتصال بواجهة البيانات. تأكد من عمل الـBackend وربط عنوان API."
+    );
   }
-  return res.json() as Promise<T>;
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === "string") {
+        detail = body.detail;
+      }
+    } catch {
+      // Do not dump HTML error pages into the UI.
+    }
+    throw new Error(detail);
+  }
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new Error("استجابة السيرفر ليست JSON صحيحة؛ راجع عنوان API.");
+  }
 }
 
 export interface TeamInfo {
