@@ -37,6 +37,8 @@ def get_matches(
     if status:
         params["status"] = status
 
+    if not _settings.football_api_key:
+        raise FootballDataError("FOOTBALL_API_KEY is missing; configure a free football-data.org key")
     try:
         data = _client.get("matches", params=params, cache_key=f"matches:{params}")
     except ApiError as exc:
@@ -98,19 +100,7 @@ def get_team_matches(
 
 
 def get_team_standings(team_id: int) -> Optional[dict[str, Any]]:
-    """Find a team's league position by scanning common competitions.
-
-    Returns ``None`` when the team is not found in any scanned league.
-    """
-    for code in ("PL", "PD", "SA", "BL1", "FL1", "CL"):
-        try:
-            table = get_standings(code)
-        except FootballDataError:
-            continue
-        for row in table:
-            team = row.get("team", {})
-            if team.get("id") == team_id:
-                return row
+    """No broad scans: resolve standings using the match competition instead."""
     return None
 
 

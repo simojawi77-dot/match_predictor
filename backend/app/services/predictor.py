@@ -47,23 +47,31 @@ def _confidence_level(confidence: float) -> str:
     return "low"
 
 
+def _outcome_probabilities(home_goals: float, away_goals: float) -> tuple[float, float, float]:
+    """Provisional independent-Poisson 1X2 model; needs backtesting/calibration."""
+    def pmf(lam: float, goals: int) -> float:
+        return math.exp(-lam) * lam ** goals / math.factorial(goals)
+
+    home_p = [pmf(home_goals, k) for k in range(21)]
+    away_p = [pmf(away_goals, k) for k in range(21)]
+    home = sum(h * a for i, h in enumerate(home_p) for j, a in enumerate(away_p) if i > j)
+    draw = sum(home_p[i] * away_p[i] for i in range(21))
+    away = sum(h * a for i, h in enumerate(home_p) for j, a in enumerate(away_p) if i < j)
+    total = home + draw + away
+    return home / total, draw / total, away / total
+
+
 def predict(raw: MatchRawData, score_result: ScoreResult) -> Prediction:
     """Produce a full prediction from raw data and scoring output."""
     delta = score_result.home_score - score_result.away_score
 
-    # Base probabilities from score difference (softmax-like via sigmoid).
-    home_raw = _sigmoid(delta / 12.0)
-    away_raw = _sigmoid(-delta / 12.0)
-    draw_raw = 1.0 - (home_raw + away_raw)
-
-    # Renormalise to ensure the three values sum to 100%.
-    total = home_raw + away_raw + draw_raw
-    home_pct = (home_raw / total) * 100.0
-    away_pct = (away_raw / total) * 100.0
-    draw_pct = (draw_raw / total) * 100.0
-
+    # Preserve all three outcomes. Previously draw was identically zero.
     home_goals = _expected_goals(score_result.home_score)
     away_goals = _expected_goals(score_result.away_score)
+    home_p, draw_p, away_p = _outcome_probabilities(home_goals, away_goals)
+    home_pct = home_p * 100.0
+    draw_pct = draw_p * 100.0
+    away_pct = away_p * 100.0
 
     # Confidence: how decisive and how much data we had.
     decisiveness = abs(delta) / max(1.0, abs(delta) + 20.0)

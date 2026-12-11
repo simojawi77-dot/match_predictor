@@ -76,7 +76,7 @@ export default function MatchAnalysisPage() {
             الغيابات والإصابات
           </h2>
           {result.injuries.length === 0 ? (
-            <p className="text-gray-400 text-sm">لا توجد غيابات مؤكدة.</p>
+            <p className="text-gray-400 text-sm">بيانات الغيابات غير متاحة أو ما تأكداتش؛ ماشي دليل على عدم وجود إصابات.</p>
           ) : (
             <ul className="space-y-2">
               {result.injuries.map((injury, idx) => (

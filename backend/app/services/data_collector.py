@@ -29,6 +29,7 @@ class TeamRawData:
     injuries: list[dict[str, Any]] = field(default_factory=list)
     players: list[dict[str, Any]] = field(default_factory=list)
     info: dict[str, Any] = field(default_factory=dict)
+    data_errors: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -43,6 +44,7 @@ class MatchRawData:
     home: TeamRawData = field(default_factory=TeamRawData)
     away: TeamRawData = field(default_factory=TeamRawData)
     news: list[dict[str, Any]] = field(default_factory=list)
+    data_errors: list[str] = field(default_factory=list)
 
 
 def _extract_team_ref(match: dict[str, Any], side: str) -> dict[str, Any]:
@@ -133,22 +135,25 @@ def collect_match_data(match_id: int) -> MatchRawData:
                 data.goals_against = record["goals_against"]
                 data.goal_difference = record["goals_for"] - record["goals_against"]
                 data.played = len(last_ten)
-            except Exception:
-                pass
+            except Exception as exc:
+                data.data_errors.append(f"football-data team history/details: {type(exc).__name__}: {exc}")
             # standings lookup (best effort)
             standings_row = _find_team_in_standings([match], team_id)
             if standings_row:
                 data.position = standings_row.get("position")
                 data.points = standings_row.get("points")
-                data.played = standings_row.get("playedGames", data.played)
+                # Keep last-ten sample count distinct from season league played games.
+                data.info["league_played_games"] = standings_row.get("playedGames")
             # TheSportsDB enrichment (best effort)
             try:
                 data.injuries = thesportsdb_service.get_player_injuries(name)
-            except Exception:
+            except Exception as exc:
+                data.data_errors.append(f"TheSportsDB injuries: {type(exc).__name__}: {exc}")
                 data.injuries = []
             try:
                 data.players = thesportsdb_service.get_team_players(name)
-            except Exception:
+            except Exception as exc:
+                data.data_errors.append(f"TheSportsDB players: {type(exc).__name__}: {exc}")
                 data.players = []
         return data
 
@@ -157,8 +162,10 @@ def collect_match_data(match_id: int) -> MatchRawData:
 
     try:
         news = thesportsdb_service.get_next_events(home_data.name)
-    except Exception:
+        event_errors = []
+    except Exception as exc:
         news = []
+        event_errors = [f"TheSportsDB events: {type(exc).__name__}: {exc}"]
 
     return MatchRawData(
         match=match,
@@ -171,5 +178,6 @@ def collect_match_data(match_id: int) -> MatchRawData:
         home=home_data,
         away=away_data,
         news=news,
+        data_errors=event_errors + home_data.data_errors + away_data.data_errors,
     )
 
