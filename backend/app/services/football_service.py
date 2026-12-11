@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from typing import Any, Optional
 
 from app.config import get_settings
+from app.core.cache import cache
 from app.core.http_client import ApiError, HttpClient
 
 _settings = get_settings()
@@ -24,6 +25,13 @@ def _checked_get(path: str, **kwargs: Any) -> Any:
     """Reject missing API keys without spending a provider request."""
     key = _settings.football_api_key.strip()
     if not key or key == "your_football_data_key":
+        # Previously collected results are free to reuse without a key.
+        # Never trigger a fresh provider request without valid configuration.
+        cache_key = kwargs.get("cache_key")
+        if cache_key and kwargs.get("use_cache", True):
+            cached = cache.get(cache_key)
+            if cached is not None:
+                return cached
         raise FootballDataError("football_data_api_key_missing")
     return _client.get(path, **kwargs)
 

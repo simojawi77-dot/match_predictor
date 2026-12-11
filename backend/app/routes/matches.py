@@ -11,6 +11,7 @@ from app.core.cache import cache
 from app.core.http_client import ApiError
 
 from app.models.schemas import Match, MatchListResponse
+from app.services import football_service
 from app.services.football_service import (
     FootballDataError,
     get_competitions,
@@ -63,7 +64,9 @@ def data_status():
         },
         "redis": {
             "available": cache.available,
-            "used_for_free_quota_guard": True,
+            "provider_requests_need_redis": bool(
+                getattr(football_service._client, "_provider_budget", None)
+            ),
         },
         "note": "هذا فحص إعدادات محلي ولا يرسل أي طلب لخدمات كرة القدم.",
     }

@@ -151,3 +151,31 @@ def test_default_upcoming_still_costs_one_call(monkeypatch):
     assert result.status_code == 200
     assert result.json()["count"] == 2
     assert len(seen) == 1
+
+
+def test_existing_cached_results_load_even_when_api_key_missing(monkeypatch):
+    from app.services import football_service
+    from app.core.cache import cache
+
+    monkeypatch.setattr(football_service._settings, "football_api_key", "")
+    monkeypatch.setattr(
+        cache, "get",
+        lambda key: {
+            "matches": [match(1, "TIMED")]
+        } if key.startswith("matches:") else None,
+    )
+    def forbidden(*args, **kwargs):
+        raise AssertionError("Cache-only mode must not contact the upstream API")
+    monkeypatch.setattr(football_service._client, "get", forbidden)
+
+    with TestClient(app) as client:
+        response = client.get("/api/matches?status=SCHEDULED")
+    assert response.status_code == 200
+    assert response.json()["count"] == 1
+
+
+def test_diagnostic_does_not_claim_redis_guard_when_not_deployed():
+    with TestClient(app) as client:
+        response = client.get("/api/matches/data-status")
+    assert response.status_code == 200
+    assert response.json()["redis"]["provider_requests_need_redis"] is False
