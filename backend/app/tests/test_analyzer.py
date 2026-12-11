@@ -62,3 +62,22 @@ def test_collect_match_data_raises_for_missing_match(monkeypatch):
     with pytest.raises(ValueError):
         collect_match_data(12345)
 
+
+
+def test_missing_team_history_is_reported(monkeypatch):
+    from app.services import football_service
+    from app.services import thesportsdb_service
+
+    monkeypatch.setattr(football_service, "get_match", lambda match_id: {
+        "id": match_id, "homeTeam": {"id": 1, "name": "Home"},
+        "awayTeam": {"id": 2, "name": "Away"}, "competition": {"code": "PL"},
+    })
+    monkeypatch.setattr(football_service, "get_team_matches", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("rate limit")))
+    monkeypatch.setattr(football_service, "get_standings", lambda *args: [])
+    monkeypatch.setattr(thesportsdb_service, "get_team_players", lambda *args: [])
+    monkeypatch.setattr(thesportsdb_service, "get_player_injuries", lambda *args: [])
+    monkeypatch.setattr(thesportsdb_service, "get_next_events", lambda *args: [])
+    result = collect_match_data(123)
+    assert result.home.played is None
+    assert result.away.played is None
+    assert any("rate limit" in err for err in result.data_errors)
