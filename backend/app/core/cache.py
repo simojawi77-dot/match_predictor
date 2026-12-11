@@ -7,11 +7,27 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 from typing import Any, Optional
 
 import redis
 
 from app.config import get_settings
+
+
+_QUOTA_LUA = """
+local key = KEYS[1]
+local limit = tonumber(ARGV[1])
+local period = tonumber(ARGV[2])
+local identifier = ARGV[3]
+local t = redis.call('TIME')
+local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
+redis.call('ZREMRANGEBYSCORE', key, '-inf', now - period)
+if redis.call('ZCARD', key) >= limit then return 0 end
+redis.call('ZADD', key, now, identifier)
+redis.call('PEXPIRE', key, period)
+return 1
+"""
 
 
 class CacheClient:
@@ -75,6 +91,20 @@ class CacheClient:
         except Exception:
             pass
         self._memory[key] = (time.time() + ttl, raw)
+
+    def reserve_external_request(self, provider: str, limit: int, period_ms: int) -> bool:
+        """Atomic rolling quota across all workers; fail closed without Redis."""
+        if self._redis is None:
+            return False
+        try:
+            return bool(
+                self._redis.eval(
+                    _QUOTA_LUA, 1, f"external-quota:{provider}",
+                    limit, period_ms, uuid.uuid4().hex,
+                )
+            )
+        except Exception:
+            return False
 
     def delete(self, key: str) -> None:
         try:

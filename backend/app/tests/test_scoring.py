@@ -72,11 +72,27 @@ def test_injuries_add_penalty():
 
 def test_fatigue_adds_penalty():
     raw = _build_raw()
-    # Many games -> high fatigue heuristic.
-    raw.home.played = 8
-    raw.home.last_ten = [{"status": "FINISHED"} for _ in range(8)]
+    # Confirmed five-match minutes are needed to infer fatigue.
+    raw.home.players = [{"name": "Starter", "minutes_last_5": 420}]
     result = score_match(raw)
     fatigue = next((f for f in result.factors if f.name == "إرهاق اللاعبين"), None)
     assert fatigue is not None
     assert fatigue.value < 0
 
+
+def test_missing_minutes_do_not_invent_a_fatigue_penalty():
+    raw = _build_raw()
+    raw.home.played = 10
+    raw.home.players = []
+    result = score_match(raw)
+    assert not any(f.name == "إرهاق اللاعبين" for f in result.factors)
+
+
+def test_importance_label_alone_does_not_change_points():
+    raw = _build_raw()
+    raw.competition = "Domestic Cup"
+    cup = score_match(raw)
+    raw.competition = "Premier League"
+    league = score_match(raw)
+    assert cup.home_score == league.home_score
+    assert cup.away_score == league.away_score

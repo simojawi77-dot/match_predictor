@@ -34,8 +34,10 @@ def _classify_competition(raw: MatchRawData) -> tuple[str, str]:
 
     if "friendly" in comp or "club friendly" in comp:
         return "friendly", "مباراة ودية"
-    if "final" in stage_lower or comp in ("uefa champions league",):
-        return "champions_league", "نهائي أو دوري أبطال"
+    if "final" in stage_lower:
+        return "final", "نهائي"
+    if comp == "uefa champions league":
+        return "champions_league", "دوري أبطال أوروبا"
     if "cup" in comp or "cup" in stage_lower:
         return "cup", "مباراة كأس"
     if "derby" in comp or "derby" in stage_lower:
@@ -84,7 +86,7 @@ def _stakes_factors(raw: MatchRawData) -> list[ImportanceFactor]:
                 ImportanceFactor(
                     name=f"سباق اللقب ({team.name})",
                     weight=0.85,
-                    description=f"{team.name} في المركز {position} — فرصة لحسم اللقب",
+                    description=f"{team.name} في المركز {position} — ينافس على الصدارة؛ لا دليل على حسم اللقب",
                 )
             )
         if position >= 16:
@@ -122,17 +124,6 @@ def analyze_importance(raw: MatchRawData) -> list[ImportanceFactor]:
             ),
         ),
     ]
-
-    # Travel after a long trip — away team at a disadvantage.
-    if raw.away.goal_difference is not None and raw.away.played:
-        # Simple heuristic: many away games in a row lowers freshness.
-        factors.append(
-            ImportanceFactor(
-                name="سفر طويل",
-                weight=0.25,
-                description="الفريق الضيف يواجه سفراً طويلاً قد يؤثر على الجاهزية",
-            )
-        )
 
     factors.extend(_stakes_factors(raw))
     return factors

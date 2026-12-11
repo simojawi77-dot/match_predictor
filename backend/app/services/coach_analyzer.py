@@ -19,16 +19,8 @@ def _manager_name(team: TeamRawData) -> str:
 
 def _style_from_records(team: TeamRawData) -> str:
     """Infer a rough playing style from goals for/against."""
-    gf = team.goals_for or 0
-    ga = team.goals_against or 0
-    played = team.played or 0
-    if played == 0:
-        return "متوازن"
-    if gf / played >= 2.0:
-        return "هجومي"
-    if ga / played <= 0.8:
-        return "دفاعي منظم"
-    return "متوازن"
+    # Goals alone cannot establish PPDA, pressing, formation or playing style.
+    return "غير معروف (لا تتوفر بيانات تكتيكية موثقة)"
 
 
 def _big_match_rating(team: TeamRawData) -> float:

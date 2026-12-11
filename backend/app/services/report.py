@@ -98,6 +98,26 @@ def build_report(
         meta={
             "players_home": analyze_players(raw.home),
             "players_away": analyze_players(raw.away),
+            "ms_analyse": {
+                "model_status": "uncalibrated_baseline",
+                "comparable_opponents": "unavailable_without_verified_opponent_strength_and_style",
+                "open_scenario": "unavailable_without_calibrated_parameters",
+                "closed_scenario": "unavailable_without_calibrated_parameters",
+                "six_goal_time_windows": "unavailable_without_goal_event_data",
+                "shots_on_target": "descriptive_only",
+                "missing_data": {
+                    "home": raw.home.unavailable_data,
+                    "away": raw.away.unavailable_data,
+                },
+                "recent_form_games": {
+                    "home": raw.home.played,
+                    "away": raw.away.played,
+                },
+                "season_played": {
+                    "home": raw.home.season_played,
+                    "away": raw.away.season_played,
+                },
+            },
         },
     )
 
