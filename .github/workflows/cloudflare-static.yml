@@ -32,6 +32,10 @@ jobs:
         run: node --test cloudflare/worker.test.mjs
       - name: Build exported Next.js and validate Wrangler without deploy
         run: npx --yes wrangler@4.166.0 deploy --dry-run --outdir .wrangler-preview
+      - name: Validate alternative Cloudflare root at frontend/
+        run: |
+          cd frontend
+          npx --yes wrangler@4.166.0 deploy --dry-run --outdir ../.wrangler-preview-frontend
       - name: Verify static routes
         run: |
           test -f frontend/out/index.html

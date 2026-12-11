@@ -24,7 +24,7 @@ private Cloudflare build log. The exact prior error is not verified.
 ## Dashboard settings to verify in Cloudflare Worker match-predictor
 
 Repository: simojawi77-dot/match_predictor
-Root directory: repository root (not frontend/)
+Root directory: repository root (recommended); frontend/ is also supported with its own Wrangler config.
 Build command: npm run build
 Deploy command: npx wrangler deploy
 Production branch: main after review; test in preview beforehand.
@@ -60,3 +60,16 @@ remain externally managed; check the account dashboard for deployment errors.
 
 Cloudflare Free plans have quotas, and availability must be verified before
 any production rollout. Do not assume unlimited requests or resources.
+
+## Alternative Cloudflare root: frontend/
+
+If the existing Cloudflare Git Build root is configured as frontend/, the
+frontend/wrangler.jsonc config uses the same Worker name match-predictor,
+reads ../cloudflare/worker.mjs, exports Next.js with the static flag, and
+serves frontend/out. Use build command npm run build and deploy command
+npx wrangler deploy from frontend/. GitHub CI validates both root positions.
+
+This covers root-directory differences in the repository; it cannot solve
+missing Cloudflare account permissions, invalid build tokens, or a backend
+that is not yet deployed. If build checks fail, inspect the private build
+logs and correct the account-side configuration.
