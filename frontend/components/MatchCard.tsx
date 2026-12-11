@@ -16,7 +16,7 @@ export default function MatchCard({ match }: { match: Match }) {
 
   return (
     <Link
-      href={`/match/${match.id}`}
+      href={`/match/?id=${match.id}`}
       className="block bg-gray-900 rounded-xl p-4 shadow hover:shadow-lg hover:bg-gray-800 transition"
     >
       <div className="flex justify-between items-center text-xs text-gray-400 mb-3">
