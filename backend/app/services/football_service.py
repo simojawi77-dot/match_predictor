@@ -100,20 +100,7 @@ def get_team_matches(
 
 
 def get_team_standings(team_id: int) -> Optional[dict[str, Any]]:
-    """Find a team's league position by scanning common competitions.
-
-    Returns ``None`` when the team is not found in any scanned league.
-    """
-    # Avoid six extra standings calls per team on a 10 requests/minute free plan.
-    for code in ():
-        try:
-            table = get_standings(code)
-        except FootballDataError:
-            continue
-        for row in table:
-            team = row.get("team", {})
-            if team.get("id") == team_id:
-                return row
+    """No broad scans: resolve standings using the match competition instead."""
     return None
 
 
