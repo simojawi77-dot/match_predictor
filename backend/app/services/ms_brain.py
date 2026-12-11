@@ -44,7 +44,7 @@ class HistoricalGame(BaseModel):
     home_goals: int = Field(ge=0, le=20)
     away_goals: int = Field(ge=0, le=20)
     observed_regime: Regime | None = None
-    goal_events: list[GoalEvent] | None = None
+    goal_events: list[GoalEvent] | None = Field(default=None, max_length=40)
     home_strength_pre: float | None = Field(default=None, ge=0, le=1)
     away_strength_pre: float | None = Field(default=None, ge=0, le=1)
     rating_source: str | None = None

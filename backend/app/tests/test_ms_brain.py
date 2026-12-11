@@ -152,8 +152,44 @@ def test_api_is_offline_and_does_not_consume_sports_provider_quota(monkeypatch):
     capabilities = client.get("/api/ai/capabilities")
     assert capabilities.status_code == 200
     assert capabilities.json()["requires_existing_historical_snapshots"] is True
+    monkeypatch.setattr(
+        "app.routes.ms_brain.get_settings",
+        lambda: type("Config", (), {"ms_brain_enabled": True})(),
+    )
+    monkeypatch.setattr(
+        "app.routes.ms_brain.cache.reserve_external_request",
+        lambda name, limit, period: True,
+    )
     response = client.post(
         "/api/ai/predict", json=request([]).model_dump(mode="json")
     )
     assert response.status_code == 200
     assert response.json()["status"] == "insufficient_training_history"
+
+
+def test_public_compute_is_disabled_by_default(monkeypatch):
+    monkeypatch.setattr(
+        "app.routes.ms_brain.get_settings",
+        lambda: type("Config", (), {"ms_brain_enabled": False})(),
+    )
+    client = TestClient(app)
+    response = client.post(
+        "/api/ai/predict", json=request([]).model_dump(mode="json")
+    )
+    assert response.status_code == 503
+
+
+def test_redis_budget_blocks_expensive_work(monkeypatch):
+    monkeypatch.setattr(
+        "app.routes.ms_brain.get_settings",
+        lambda: type("Config", (), {"ms_brain_enabled": True})(),
+    )
+    monkeypatch.setattr(
+        "app.routes.ms_brain.cache.reserve_external_request",
+        lambda name, limit, period: False,
+    )
+    client = TestClient(app)
+    response = client.post(
+        "/api/ai/predict", json=request([]).model_dump(mode="json")
+    )
+    assert response.status_code == 429

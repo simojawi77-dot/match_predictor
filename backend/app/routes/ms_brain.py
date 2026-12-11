@@ -1,5 +1,8 @@
 """Standalone opt-in MS Brain endpoint. No sports API or LLM API is called."""
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+
+from app.config import get_settings
+from app.core.cache import cache
 
 from app.services.ms_brain import BrainRequest, analyze
 
@@ -11,6 +14,8 @@ def capabilities():
     return {
         "name": "MS Brain",
         "version": "v0.1",
+        "enabled": get_settings().ms_brain_enabled,
+        "compute_limit": "4 predictions per rolling minute, shared Redis",
         "cost": "offline_only",
         "requires_existing_historical_snapshots": True,
         "minimum_global_matches": 40,
@@ -34,4 +39,16 @@ def offline_predict(request: BrainRequest):
 
     Does not mutate the production predictor or fetch any network data.
     """
+    if not get_settings().ms_brain_enabled:
+        raise HTTPException(
+            status_code=503,
+            detail="MS Brain is disabled by default; enable only on a controlled deployment",
+        )
+    # Same atomic Redis sliding-window as free-provider quota safety.
+    # It is deliberately fail-closed if shared Redis is unavailable.
+    if not cache.reserve_external_request("ms-brain-compute", 4, 60_000):
+        raise HTTPException(
+            status_code=429,
+            detail="MS Brain computation budget exhausted or Redis unavailable",
+        )
     return analyze(request)

@@ -67,3 +67,13 @@ Do not use synthetic fixtures as proof of real-world forecast accuracy.
 5. Train independent temporal/half models only after acquiring minute events,
    substitutions and lineups from free, permitted sources.
 6. Surface all evidence and coverage in frontend without claiming certainty.
+
+## CPU and free-host protection
+
+- POST /api/ai/predict is **disabled by default** (MS_BRAIN_ENABLED=false).
+- To test on a trusted local Docker backend, explicitly set MS_BRAIN_ENABLED=true
+  and ensure Redis is reachable. The route reserves a global 4/min compute slot
+  with an atomic Redis window. A Redis outage blocks work (fails closed).
+- Do not expose this compute endpoint publicly without authentication and a
+  per-user/request-body rate limit: the 4/min cap is only the initial cost guard.
+- The request is bounded to 800 historical games and 40 goal events per game.

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     football_api_key: str = ""
     news_api_key: str = ""
     news_api_enabled: bool = False  # Free NewsAPI is development-only
+    ms_brain_enabled: bool = False  # Explicitly opt in to CPU work
     the_sports_db_api_key: str = "123"
 
     # --- Infrastructure ---
