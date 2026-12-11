@@ -13,17 +13,31 @@ export default function MatchAnalysisPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!id) return;
+    if (!router.isReady) return;
+    const candidate = Array.isArray(id) ? id[0] : id;
+    const matchId = Number(candidate);
+    if (!candidate || !Number.isSafeInteger(matchId) || matchId <= 0) {
+      setLoading(false);
+      setError("معرّف المباراة غير صالح.");
+      return;
+    }
+    let active = true;
     setLoading(true);
     api
-      .getAnalysis(Number(id))
+      .getAnalysis(matchId)
       .then((res) => {
+        if (!active) return;
         setResult(res);
         setError("");
       })
-      .catch((err) => setError(err.message || "فشل تحليل المباراة"))
-      .finally(() => setLoading(false));
-  }, [id]);
+      .catch((err) => {
+        if (active) setError(err.message || "فشل تحليل المباراة");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [router.isReady, id]);
 
   if (loading) {
     return (
@@ -76,7 +90,7 @@ export default function MatchAnalysisPage() {
             الغيابات والإصابات
           </h2>
           {result.injuries.length === 0 ? (
-            <p className="text-gray-400 text-sm">لا توجد غيابات مؤكدة.</p>
+            <p className="text-gray-400 text-sm">لم تتوفر غيابات موثقة في البيانات الحالية، وهذا لا يثبت غياب الإصابات.</p>
           ) : (
             <ul className="space-y-2">
               {result.injuries.map((injury, idx) => (

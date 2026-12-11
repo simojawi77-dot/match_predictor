@@ -1,0 +1,10 @@
+{
+  "name": "match-predictor-cloudflare-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cloudflare static gateway; FastAPI remains a separate server",
+  "scripts": {
+    "build": "npm ci --prefix frontend --no-audit --no-fund && CLOUDFLARE_STATIC_EXPORT=1 NEXT_PUBLIC_API_URL='' npm run build --prefix frontend",
+    "test:worker": "node --test cloudflare/worker.test.mjs"
+  }
+}
