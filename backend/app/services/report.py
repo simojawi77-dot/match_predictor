@@ -96,6 +96,9 @@ def build_report(
         negative_factors=negative,
         reason=_reason_text(raw, prediction, score_result),
         meta={
+            "data_errors": raw.data_errors,
+            "data_completeness": {"home_last_ten": len(raw.home.last_ten), "away_last_ten": len(raw.away.last_ten), "injury_source": "unavailable_on_free_provider"},
+            "probability_model": "provisional_uncalibrated",
             "players_home": analyze_players(raw.home),
             "players_away": analyze_players(raw.away),
         },
