@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from app.services import football_service, thesportsdb_service
+from app.services import football_service
 
 
 @dataclass
@@ -18,7 +18,8 @@ class TeamRawData:
     crest: Optional[str] = None
     position: Optional[int] = None
     points: Optional[int] = None
-    played: Optional[int] = None
+    played: Optional[int] = None  # eligible recent-form matches
+    season_played: Optional[int] = None  # league appearances, distinct from form
     wins: Optional[int] = None
     draws: Optional[int] = None
     losses: Optional[int] = None
@@ -29,6 +30,7 @@ class TeamRawData:
     injuries: list[dict[str, Any]] = field(default_factory=list)
     players: list[dict[str, Any]] = field(default_factory=list)
     info: dict[str, Any] = field(default_factory=dict)
+    unavailable_data: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -78,6 +80,56 @@ def _compute_team_record(matches: list[dict[str, Any]], team_id: int) -> dict[st
     return record
 
 
+def _prematch_finished_matches(
+    matches: list[dict[str, Any]],
+    team_id: int,
+    target_id: int,
+    target_kickoff: datetime | None,
+) -> list[dict[str, Any]]:
+    """Filter pre-kickoff form locally without spending more provider requests.
+
+    The four-hour buffer is a *proxy* for result availability, not verified
+    publication timing. Strict backtests need observed_at timestamps.
+    """
+    if target_kickoff is None:
+        return []
+    if target_kickoff.tzinfo is None:
+        target_kickoff = target_kickoff.replace(tzinfo=timezone.utc)
+    eligible: list[tuple[datetime, dict[str, Any]]] = []
+    for match in matches:
+        if not isinstance(match, dict):
+            continue
+        if match.get("id") == target_id or match.get("status") != "FINISHED":
+            continue
+        utc = match.get("utcDate")
+        if not isinstance(utc, str):
+            continue
+        try:
+            kickoff = datetime.fromisoformat(utc.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if kickoff.tzinfo is None:
+            kickoff = kickoff.replace(tzinfo=timezone.utc)
+        if kickoff + timedelta(hours=4) >= target_kickoff:
+            continue
+        home_id = (match.get("homeTeam") or {}).get("id")
+        away_id = (match.get("awayTeam") or {}).get("id")
+        if team_id not in (home_id, away_id):
+            continue
+        goals = (match.get("score") or {}).get("fullTime") or {}
+        home_goals, away_goals = goals.get("home"), goals.get("away")
+        if not (
+            isinstance(home_goals, int) and not isinstance(home_goals, bool)
+            and home_goals >= 0
+            and isinstance(away_goals, int) and not isinstance(away_goals, bool)
+            and away_goals >= 0
+        ):
+            continue
+        eligible.append((kickoff, match))
+    eligible.sort(key=lambda pair: pair[0], reverse=True)
+    return [match for _, match in eligible[:10]]
+
+
 def _find_team_in_standings(matches: list[dict[str, Any]], team_id: int) -> Optional[dict[str, Any]]:
     """Best-effort lookup of standings for a team.
 
@@ -111,6 +163,14 @@ def collect_match_data(match_id: int) -> MatchRawData:
 
     competition = (match.get("competition") or {}).get("name", "")
     season = (match.get("season") or {}).get("startDate", "")
+    scheduled = match.get("utcDate")
+    try:
+        cutoff = (
+            datetime.fromisoformat(scheduled.replace("Z", "+00:00"))
+            if isinstance(scheduled, str) else None
+        )
+    except ValueError:
+        cutoff = None
 
     def build_team(side: str, team_id: Optional[int], ref: dict[str, Any]) -> TeamRawData:
         name = ref.get("name") or (ref.get("shortName") or "")
@@ -122,17 +182,19 @@ def collect_match_data(match_id: int) -> MatchRawData:
         )
         if team_id:
             try:
-                last_ten = football_service.get_team_matches(team_id, limit=10)
-                data.last_ten = last_ten
+                recent = football_service.get_team_matches(team_id, limit=10)
+                data.last_ten = _prematch_finished_matches(
+                    recent, team_id, match_id, cutoff
+                )
                 data.info = football_service.get_team(team_id)
-                record = _compute_team_record(last_ten, team_id)
+                record = _compute_team_record(data.last_ten, team_id)
                 data.wins = record["wins"]
                 data.draws = record["draws"]
                 data.losses = record["losses"]
                 data.goals_for = record["goals_for"]
                 data.goals_against = record["goals_against"]
                 data.goal_difference = record["goals_for"] - record["goals_against"]
-                data.played = len(last_ten)
+                data.played = len(data.last_ten)
             except Exception:
                 pass
             # standings lookup (best effort)
@@ -140,25 +202,23 @@ def collect_match_data(match_id: int) -> MatchRawData:
             if standings_row:
                 data.position = standings_row.get("position")
                 data.points = standings_row.get("points")
-                data.played = standings_row.get("playedGames", data.played)
-            # TheSportsDB enrichment (best effort)
-            try:
-                data.injuries = thesportsdb_service.get_player_injuries(name)
-            except Exception:
-                data.injuries = []
-            try:
-                data.players = thesportsdb_service.get_team_players(name)
-            except Exception:
-                data.players = []
+                data.season_played = standings_row.get("playedGames")
+            # No automatic premium/undocumented TheSportsDB lookups.
+            # Unverified absences must NOT be presented as confirmed absence-free.
+            data.unavailable_data.extend([
+                "verified_absences_and_returnees",
+                "verified_individual_minutes",
+                "goal_times_and_substitutions",
+                "verified_opponent_tactical_profiles",
+            ])
         return data
 
     home_data = build_team("home", home_id, home_ref)
     away_data = build_team("away", away_id, away_ref)
 
-    try:
-        news = thesportsdb_service.get_next_events(home_data.name)
-    except Exception:
-        news = []
+    # Existing Football-Data match contains the fixture already.
+    # Do not send undocumented TheSportsDB eventsnext.php?t= calls.
+    news: list[dict[str, Any]] = []
 
     return MatchRawData(
         match=match,
