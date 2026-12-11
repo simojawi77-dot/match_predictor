@@ -49,6 +49,7 @@ def _confidence_level(confidence: float) -> str:
 
 def predict(raw: MatchRawData, score_result: ScoreResult) -> Prediction:
     """Produce a full prediction from raw data and scoring output."""
+    delta = score_result.home_score - score_result.away_score
     # Coherent 1X2 distribution from a Poisson score matrix.
     # Expected goals remain heuristic, not calibrated model outputs.
     home_goals = _expected_goals(score_result.home_score)
