@@ -27,7 +27,7 @@ def list_matches(
 ) -> MatchListResponse:
     """List matches, optionally filtered."""
     try:
-        if upcoming and not date_from and not date_to:
+        if upcoming and not date_from and not date_to and not status and not competition:
             raw_matches = get_upcoming_matches(days=7)
         else:
             raw_matches = get_matches(
