@@ -27,7 +27,7 @@ def get_news(
     If no API key is configured it returns an empty list so the rest of
     the pipeline can degrade gracefully.
     """
-    if not _settings.news_api_key:
+    if not _settings.news_api_enabled or not _settings.news_api_key:
         return []
 
     search = query or f"{team} football"

@@ -15,7 +15,8 @@ class Settings(BaseSettings):
     # --- API keys ---
     football_api_key: str = ""
     news_api_key: str = ""
-    the_sports_db_api_key: str = "3"
+    news_api_enabled: bool = False  # Free NewsAPI is development-only
+    the_sports_db_api_key: str = "123"
 
     # --- Infrastructure ---
     database_url: str = (

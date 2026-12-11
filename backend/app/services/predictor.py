@@ -49,27 +49,33 @@ def _confidence_level(confidence: float) -> str:
 
 def predict(raw: MatchRawData, score_result: ScoreResult) -> Prediction:
     """Produce a full prediction from raw data and scoring output."""
-    delta = score_result.home_score - score_result.away_score
-
-    # Base probabilities from score difference (softmax-like via sigmoid).
-    home_raw = _sigmoid(delta / 12.0)
-    away_raw = _sigmoid(-delta / 12.0)
-    draw_raw = 1.0 - (home_raw + away_raw)
-
-    # Renormalise to ensure the three values sum to 100%.
-    total = home_raw + away_raw + draw_raw
-    home_pct = (home_raw / total) * 100.0
-    away_pct = (away_raw / total) * 100.0
-    draw_pct = (draw_raw / total) * 100.0
-
+    # Coherent 1X2 distribution from a Poisson score matrix.
+    # Expected goals remain heuristic, not calibrated model outputs.
     home_goals = _expected_goals(score_result.home_score)
     away_goals = _expected_goals(score_result.away_score)
+    p_home = [math.exp(-home_goals)]
+    p_away = [math.exp(-away_goals)]
+    for k in range(1, 21):
+        p_home.append(p_home[-1] * home_goals / k)
+        p_away.append(p_away[-1] * away_goals / k)
+    home_raw = sum(
+        h * a for i, h in enumerate(p_home) for j, a in enumerate(p_away) if i > j
+    )
+    draw_raw = sum(h * a for h, a in zip(p_home, p_away))
+    away_raw = sum(
+        h * a for i, h in enumerate(p_home) for j, a in enumerate(p_away) if i < j
+    )
+    total = home_raw + draw_raw + away_raw
+    home_pct = (home_raw / total) * 100.0
+    draw_pct = (draw_raw / total) * 100.0
+    away_pct = (away_raw / total) * 100.0
 
     # Confidence: how decisive and how much data we had.
     decisiveness = abs(delta) / max(1.0, abs(delta) + 20.0)
     data_quality = min(1.0, ((raw.home.played or 0) + (raw.away.played or 0)) / 20.0)
     confidence = round(0.5 * decisiveness + 0.5 * data_quality, 3)
-    confidence = max(0.05, min(0.95, confidence))
+    # The confidence proxy has not been calibrated with real outcomes.
+    confidence = max(0.05, min(0.44, confidence))
 
     return Prediction(
         home_win_probability=round(home_pct, 2),
