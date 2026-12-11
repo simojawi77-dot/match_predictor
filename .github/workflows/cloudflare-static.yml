@@ -1,0 +1,39 @@
+name: Cloudflare Workers static frontend (offline)
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "cloudflare/**"
+      - "wrangler.jsonc"
+      - "package.json"
+      - ".github/workflows/cloudflare-static.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      CLOUDFLARE_STATIC_EXPORT: "1"
+      NEXT_PUBLIC_API_URL: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Unit test Worker gateway without provider requests
+        run: node --test cloudflare/worker.test.mjs
+      - name: Build exported Next.js and validate Wrangler without deploy
+        run: npx --yes wrangler@4.166.0 deploy --dry-run --outdir .wrangler-preview
+      - name: Verify static routes
+        run: |
+          test -f frontend/out/index.html
+          test -f frontend/out/match/index.html
+          test -f frontend/out/stats/index.html
