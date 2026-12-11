@@ -49,22 +49,29 @@ export default {
 
     if (incoming.pathname.startsWith("/api/")) {
       const backend = configuredBackend(env);
-      if (!backend) {
-        if (incoming.pathname === "/api/matches/data-status") {
-          return new Response(
-            JSON.stringify({
-              cloudflare: {
-                backend_configured: false,
-                external_football_api_requests: 0,
-              },
-              detail: "FastAPI backend origin is not configured in Cloudflare.",
-            }),
-            { status: 200, headers: jsonHeaders },
-          );
-        }
+      // Never expose an unprotected backend by accident. After the Redis
+      // per-provider quota guard in PR #1 is deployed and verified, the
+      // operator can opt in by setting API_PROXY_ENABLED=true.
+      const enabled = env.API_PROXY_ENABLED === "true";
+      if (incoming.pathname === "/api/matches/data-status") {
+        return new Response(
+          JSON.stringify({
+            cloudflare: {
+              backend_configured: Boolean(backend),
+              proxy_enabled: enabled,
+              external_football_api_requests: 0,
+            },
+            detail: backend && enabled
+              ? "Gateway configured; upstream health not checked"
+              : "Gateway disabled or backend not configured",
+          }),
+          { status: 200, headers: jsonHeaders },
+        );
+      }
+      if (!backend || !enabled) {
         return errorResponse(
           503,
-          "واجهة الموقع خدامة، ولكن رابط FastAPI Backend مازال ما تضبطش فـCloudflare.",
+          "واجهة الموقع خدامة، ولكن FastAPI Proxy معطّل حتى تتفعّل حماية الحصة المجانية.",
         );
       }
 

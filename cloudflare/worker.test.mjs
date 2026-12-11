@@ -65,6 +65,7 @@ test("backend receives only the route and query; no browser secrets", async () =
     const res = await worker.fetch(req, {
       ASSETS,
       API_BACKEND_URL: "https://my-backend.example.org/",
+      API_PROXY_ENABLED: "true",
     });
     assert.equal(res.status, 200);
     assert.equal(
@@ -89,7 +90,25 @@ test("writes are blocked, and insecure backend URLs rejected", async () => {
       "https://match-predictor.workers.dev/api/ai/predict",
       { method: "POST" },
     ),
-    { ASSETS, API_BACKEND_URL: "https://my-backend.example.org/" },
+    { ASSETS, API_BACKEND_URL: "https://my-backend.example.org/", API_PROXY_ENABLED: "true" },
   );
   assert.equal(res.status, 405);
+});
+
+
+test("configured backend stays off until provider rate guard is ready", async () => {
+  const req = new Request("https://match-predictor.workers.dev/api/matches");
+  const res = await worker.fetch(req, {
+    ASSETS,
+    API_BACKEND_URL: "https://my-backend.example.org/",
+  });
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).detail, /Proxy/);
+  const status = await worker.fetch(
+    new Request("https://match-predictor.workers.dev/api/matches/data-status"),
+    { ASSETS, API_BACKEND_URL: "https://my-backend.example.org/" },
+  );
+  const info = await status.json();
+  assert.equal(info.cloudflare.backend_configured, true);
+  assert.equal(info.cloudflare.proxy_enabled, false);
 });

@@ -73,3 +73,25 @@ This covers root-directory differences in the repository; it cannot solve
 missing Cloudflare account permissions, invalid build tokens, or a backend
 that is not yet deployed. If build checks fail, inspect the private build
 logs and correct the account-side configuration.
+
+
+## Preventing accidental free API quota exhaustion
+
+The public Worker API proxy is **disabled by default**. Do not enable it unless
+the Redis-backed provider quota guard from Draft PR #1 is deployed on FastAPI,
+Redis is operational, and a reachable HTTPS FastAPI origin is configured.
+
+To enable the gateway after those checks, set BOTH Cloudflare Worker runtime
+variables:
+
+    API_BACKEND_URL=https://your-actual-https-fastapi-origin
+    API_PROXY_ENABLED=true
+
+Only the actual deployed origin works; the example URL is not a live server.
+The local /api/matches/data-status responds without provider requests and
+reports backend_configured and proxy_enabled. The backend must separately
+be protected against its own quotas; Cloudflare's free daily Worker request
+limit is NOT a replacement for Football-Data's 10 requests/minute limit.
+
+The Cloudflare Worker only passes GET/HEAD reads, and never takes betting odds,
+coupon amounts or AI-training payloads from a public browser.
