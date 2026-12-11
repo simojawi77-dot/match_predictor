@@ -36,24 +36,34 @@ def search_team(team_name: str) -> dict[str, Any] | None:
 
 def get_team_players(team_name: str) -> list[dict[str, Any]]:
     """Fetch the player list for a team."""
-    data = _get("searchplayers.php", {"t": team_name})
+    team = search_team(team_name)
+    if not team or not team.get("idTeam"):
+        return []
+    data = _get("lookup_all_players.php", {"id": team["idTeam"]})
     return data.get("player") or []
 
 
 def get_player_injuries(team_name: str) -> list[dict[str, Any]]:
     """Fetch the current injury list for a team."""
-    data = _get("searchinjuries.php", {"t": team_name})
-    return data.get("injuries") or []
+    # No documented free v1 injury-by-team endpoint. Empty means unavailable,
+    # NOT that a team has no injuries; consumers must not infer fitness.
+    return []
 
 
 def get_last_events(team_name: str) -> list[dict[str, Any]]:
     """Fetch the latest events (matches) for a team."""
-    data = _get("eventslast.php", {"t": team_name})
+    team = search_team(team_name)
+    if not team or not team.get("idTeam"):
+        return []
+    data = _get("eventslast.php", {"id": team["idTeam"]})
     return data.get("results") or []
 
 
 def get_next_events(team_name: str) -> list[dict[str, Any]]:
     """Fetch upcoming events for a team."""
-    data = _get("eventsnext.php", {"t": team_name})
+    team = search_team(team_name)
+    if not team or not team.get("idTeam"):
+        return []
+    data = _get("eventsnext.php", {"id": team["idTeam"]})
     return data.get("events") or []
 
