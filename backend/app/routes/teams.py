@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
+from app.core.provider_errors import football_provider_http_error
+
 from app.services.football_service import FootballDataError, get_team, get_team_matches
 from app.services.thesportsdb_service import (
     TheSportsDBError,
@@ -19,7 +21,7 @@ def team_detail(team_id: int):
     try:
         return get_team(team_id)
     except FootballDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise football_provider_http_error(exc) from exc
 
 
 @router.get("/{team_id}/matches")
@@ -28,7 +30,7 @@ def team_matches(team_id: int, limit: int = 10):
     try:
         return get_team_matches(team_id, limit=limit)
     except FootballDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise football_provider_http_error(exc) from exc
 
 
 @router.get("/{team_id}/injuries")
@@ -40,6 +42,11 @@ def team_injuries(team_id: int):
         injuries = get_player_injuries(name) if name else []
         players = get_team_players(name) if name else []
         return {"team": name, "injuries": injuries, "players_count": len(players)}
-    except (FootballDataError, TheSportsDBError) as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except FootballDataError as exc:
+        raise football_provider_http_error(exc) from exc
+    except TheSportsDBError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="تعذر جلب بيانات الإصابات من المصدر المجاني.",
+        ) from exc
 

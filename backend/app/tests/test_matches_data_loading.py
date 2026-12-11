@@ -179,3 +179,22 @@ def test_diagnostic_does_not_claim_redis_guard_when_not_deployed():
         response = client.get("/api/matches/data-status")
     assert response.status_code == 200
     assert response.json()["redis"]["provider_requests_need_redis"] is False
+
+
+def test_missing_key_is_handled_by_analysis_team_and_standings_routes(monkeypatch):
+    from app.services import football_service
+    monkeypatch.setattr(football_service._settings, "football_api_key", "")
+    def forbidden(*args, **kwargs):
+        raise AssertionError("No external API call when a key is missing")
+    monkeypatch.setattr(football_service._client, "get", forbidden)
+    with TestClient(app) as client:
+        for path in (
+            "/api/matches/competitions",
+            "/api/teams/1",
+            "/api/teams/1/matches",
+            "/api/standings/PL",
+            "/api/analysis/999?force=true",
+        ):
+            res = client.get(path)
+            assert res.status_code == 503, (path, res.text)
+            assert "FOOTBALL_API_KEY" in res.json()["detail"]

@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.config import get_settings
 from app.core.cache import cache
-from app.core.http_client import ApiError
+from app.core.provider_errors import football_provider_http_error
 
 from app.models.schemas import Match, MatchListResponse
 from app.services import football_service
@@ -19,36 +19,6 @@ from app.services.football_service import (
 )
 
 router = APIRouter(prefix="/api/matches", tags=["matches"])
-
-
-def _provider_error(exc: FootballDataError) -> HTTPException:
-    """Return helpful, safe diagnostics without leaking upstream bodies or keys."""
-    if str(exc) == "football_data_api_key_missing":
-        return HTTPException(
-            status_code=503,
-            detail="مفتاح Football-Data غير مضبوط. ضيف FOOTBALL_API_KEY في .env.",
-        )
-    cause = exc.__cause__
-    if isinstance(cause, ApiError):
-        if cause.status_code in (401, 403):
-            return HTTPException(
-                status_code=503,
-                detail="Football-Data رفض المصادقة أو صلاحية البطولة في الخطة المجانية.",
-            )
-        if cause.status_code == 429:
-            return HTTPException(
-                status_code=429,
-                detail="وصلنا لحد الطلبات المجانية. استعمل الكاش أو رجع بعد تجدد الحصة.",
-            )
-        if cause.status_code == 503:
-            return HTTPException(
-                status_code=503,
-                detail="مصدر البيانات متوقف مؤقتاً أو Redis غير متاح للحماية من تجاوز الحصة.",
-            )
-    return HTTPException(
-        status_code=502,
-        detail="تعذر جلب البيانات من Football-Data. تحقق من الاتصال وتغطية البطولة.",
-    )
 
 
 @router.get("/data-status")
@@ -115,7 +85,7 @@ def list_matches(
             status=provider_status,
         )
     except FootballDataError as exc:
-        raise _provider_error(exc) from exc
+        raise football_provider_http_error(exc) from exc
 
     if selected == "SCHEDULED":
         raw_matches = [
@@ -139,7 +109,7 @@ def competitions():
     try:
         return get_competitions()
     except FootballDataError as exc:
-        raise _provider_error(exc) from exc
+        raise football_provider_http_error(exc) from exc
 
 
 def _to_match(raw: dict) -> Match:
