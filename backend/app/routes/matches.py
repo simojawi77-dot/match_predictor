@@ -1,20 +1,45 @@
 """Matches endpoints."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app.config import get_settings
+from app.core.cache import cache
+from app.core.provider_errors import football_provider_http_error
+
 from app.models.schemas import Match, MatchListResponse
+from app.services import football_service
 from app.services.football_service import (
     FootballDataError,
     get_competitions,
     get_matches,
-    get_upcoming_matches,
 )
 
 router = APIRouter(prefix="/api/matches", tags=["matches"])
+
+
+@router.get("/data-status")
+def data_status():
+    """Local configuration check; never contacts providers or exposes API keys."""
+    settings = get_settings()
+    key = settings.football_api_key.strip()
+    configured = bool(key and key != "your_football_data_key")
+    return {
+        "football_data": {
+            "key_configured": configured,
+            "provider": "football-data.org",
+        },
+        "redis": {
+            "available": cache.available,
+            "provider_requests_need_redis": bool(
+                getattr(football_service._client, "_provider_budget", None)
+            ),
+        },
+        "note": "هذا فحص إعدادات محلي ولا يرسل أي طلب لخدمات كرة القدم.",
+    }
 
 
 @router.get("", response_model=MatchListResponse)
@@ -25,18 +50,56 @@ def list_matches(
     status: Optional[str] = Query(None, description="حالة المباراة مثل SCHEDULED"),
     upcoming: bool = Query(True, description="إرجاع المباريات القادمة فقط"),
 ) -> MatchListResponse:
-    """List matches, optionally filtered."""
-    try:
-        if upcoming and not date_from and not date_to:
-            raw_matches = get_upcoming_matches(days=7)
-        else:
-            raw_matches = get_matches(
-                date_from=date_from, date_to=date_to, competition=competition, status=status
-            )
-    except FootballDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    """Fetch one bounded window and honor status/competition filters.
 
-    matches = [_to_match(m) for m in raw_matches]
+    Scheduled fixtures are often TIMED rather than SCHEDULED at the provider.
+    Fetch a date range once and filter these two statuses locally.
+    """
+    selected = status.strip().upper() if status is not None else (
+        "SCHEDULED" if upcoming else ""
+    )
+    if date_from is None and date_to is None:
+        today = date.today()
+        if selected in ("SCHEDULED", "TIMED"):
+            date_from, date_to = today, today + timedelta(days=7)
+        elif selected == "FINISHED":
+            date_from, date_to = today - timedelta(days=7), today
+        else:
+            date_from, date_to = today - timedelta(days=7), today + timedelta(days=7)
+    elif date_from is None:
+        date_from = date_to - timedelta(days=7)
+    elif date_to is None:
+        date_to = date_from + timedelta(days=7)
+
+    if date_to < date_from:
+        raise HTTPException(status_code=422, detail="date_to خاصها تكون بعد date_from")
+
+    # The upstream SCHEDULED filter omits TIMED fixtures; avoid it while
+    # preserving one upstream request and zero additional quota spending.
+    provider_status = None if selected in ("", "SCHEDULED") else selected
+    try:
+        raw_matches = get_matches(
+            date_from=date_from,
+            date_to=date_to,
+            competition=competition,
+            status=provider_status,
+        )
+    except FootballDataError as exc:
+        raise football_provider_http_error(exc) from exc
+
+    if selected == "SCHEDULED":
+        raw_matches = [
+            match for match in raw_matches
+            if match.get("status") in ("SCHEDULED", "TIMED")
+        ]
+    elif selected:
+        raw_matches = [
+            match for match in raw_matches if match.get("status") == selected
+        ]
+    matches = [
+        _to_match(m) for m in raw_matches
+        if isinstance(m, dict) and isinstance(m.get("id"), int)
+    ]
     return MatchListResponse(count=len(matches), matches=matches)
 
 
@@ -46,7 +109,7 @@ def competitions():
     try:
         return get_competitions()
     except FootballDataError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise football_provider_http_error(exc) from exc
 
 
 def _to_match(raw: dict) -> Match:
@@ -56,6 +119,18 @@ def _to_match(raw: dict) -> Match:
     competition = raw.get("competition") or {}
     season = raw.get("season") or {}
     score = raw.get("score") or {}
+    def team_info(team: dict) -> dict | None:
+        name = team.get("name") or team.get("shortName") or team.get("tla")
+        if not name:
+            return None
+        return {
+            "id": team.get("id"),
+            "name": name,
+            "short_name": team.get("shortName") or team.get("tla"),
+            "tla": team.get("tla"),
+            "crest": team.get("crest"),
+        }
+
     return Match(
         id=raw.get("id"),
         competition=competition.get("name"),
@@ -65,20 +140,8 @@ def _to_match(raw: dict) -> Match:
         status=raw.get("status"),
         matchday=raw.get("matchday"),
         stage=raw.get("stage"),
-        home_team={
-            "id": home.get("id"),
-            "name": home.get("name") or home.get("shortName"),
-            "short_name": home.get("shortName") or home.get("tla"),
-            "tla": home.get("tla"),
-            "crest": home.get("crest"),
-        },
-        away_team={
-            "id": away.get("id"),
-            "name": away.get("name") or away.get("shortName"),
-            "short_name": away.get("shortName") or away.get("tla"),
-            "tla": away.get("tla"),
-            "crest": away.get("crest"),
-        },
+        home_team=team_info(home),
+        away_team=team_info(away),
         score={
             "winner": score.get("winner"),
             "duration": score.get("duration"),

@@ -31,8 +31,9 @@ export default function MatchCard({ match }: { match: Match }) {
           <p className="font-semibold text-sm">{home}</p>
         </div>
         <div className="text-center text-2xl font-bold text-gray-400">
-          {match.score?.full_time?.home ?? match.score?.full_time?.away != null
-            ? `${match.score.full_time.home ?? "-"} : ${match.score.full_time.away ?? "-"}`
+          {match.score?.full_time?.home != null &&
+          match.score?.full_time?.away != null
+            ? `${match.score.full_time.home} : ${match.score.full_time.away}`
             : "VS"}
         </div>
         <div className="flex-1 text-right">
@@ -41,7 +42,7 @@ export default function MatchCard({ match }: { match: Match }) {
       </div>
 
       <div className="mt-3 text-xs text-center">
-        {match.status === "SCHEDULED" ? (
+        {match.status === "SCHEDULED" || match.status === "TIMED" ? (
           <span className="text-emerald-400">قادمة — اضغط للتحليل</span>
         ) : (
           <span className="text-gray-500">{match.status}</span>
