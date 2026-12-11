@@ -26,17 +26,8 @@ def get_weather(match: dict[str, Any]) -> WeatherInfo | None:
 
 def _attendance_estimate(raw: MatchRawData) -> int | None:
     """Estimate attendance based on team strength and competition."""
-    home_played = raw.home.played or 0
-    away_played = raw.away.played or 0
-    if home_played == 0 and away_played == 0:
-        return None
-    base = 30000
-    top_flight = "league" in (raw.competition or "").lower()
-    if top_flight:
-        base = 45000
-    if raw.home.position and raw.home.position <= 4:
-        base += 10000
-    return base
+    # No verified attendance source in the free-provider collection.
+    return None
 
 
 def _referee_name(raw: MatchRawData) -> str | None:
@@ -48,22 +39,10 @@ def _referee_name(raw: MatchRawData) -> str | None:
 
 def analyze_conditions(raw: MatchRawData) -> ConditionsAnalysis:
     """Build the external conditions analysis for a match."""
-    notes: list[str] = []
-    home_name = raw.home.name
-    away_name = raw.away.name
-
-    # Home advantage note.
-    if raw.home.played and (raw.home.wins or 0) > (raw.home.losses or 0):
-        notes.append(f"{home_name} قوي على أرضه في المباريات الأخيرة")
-
-    if raw.away.goals_against and raw.away.goals_against >= 2 * (raw.away.played or 1):
-        notes.append(f"خط دفاع {away_name} يعاني خارج أرضه")
-
-    # Travel estimate (best effort).
+    notes: list[str] = [
+        "مسافة السفر والحضور والطقس الدقيق غير متاحين من المصادر المجانية الحالية"
+    ]
     travel = None
-    if raw.away.team_id and raw.away.team_id != raw.home.team_id:
-        travel = 250  # heuristic km
-        notes.append(f"{away_name} سيسافر مسافة تقديرية {travel} كم تقريباً")
 
     weather = get_weather(raw.match)
 

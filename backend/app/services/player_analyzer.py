@@ -57,9 +57,17 @@ def analyze_players(team: TeamRawData) -> list[PlayerCondition]:
     """Build player condition summaries for a team."""
     results: list[PlayerCondition] = []
     for idx, player in enumerate(team.players[:11]):
+        supplied = player.get("minutes_last_5")
+        if supplied is None:
+            continue
+        try:
+            minutes = int(supplied)
+        except (TypeError, ValueError):
+            continue
+        if minutes < 0:
+            continue
         name = player.get("strPlayer") or player.get("name") or f"لاعب {idx + 1}"
-        position = player.get("strPosition")
-        minutes = _estimate_player_minutes([player])
+        position = player.get("strPosition") or player.get("position")
         fatigue = min(1.0, minutes / FATIGUE_MINUTES_THRESHOLD)
         performance = 0.5 + (player.get("strWins") or 0) * 0.02
 
@@ -80,7 +88,7 @@ def team_fatigue_score(team: TeamRawData) -> float:
     """Average fatigue across the squad in [0, 1]."""
     conditions = analyze_players(team)
     if not conditions:
-        # Heuristic fallback based on number of recent matches.
-        return min(1.0, (team.played or 0) / 6.0)
+        # No actual player workload data means unknown, never a penalty.
+        return 0.0
     return round(sum(c.fatigue for c in conditions) / len(conditions), 3)
 

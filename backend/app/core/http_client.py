@@ -72,6 +72,7 @@ class HttpClient:
         headers: dict[str, str] | None = None,
         use_cache: bool = True,
         cache_key: str | None = None,
+        cache_ttl: int | None = None,
     ) -> Any:
         """Perform a GET and return decoded JSON.
 
@@ -104,7 +105,7 @@ class HttpClient:
 
         data = response.json()
         if use_cache:
-            cache.set(key, data)
+            cache.set(key, data, ttl=cache_ttl)
         return data
 
 

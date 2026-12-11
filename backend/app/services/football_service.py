@@ -38,7 +38,7 @@ def get_matches(
         params["status"] = status
 
     try:
-        data = _client.get("matches", params=params, cache_key=f"matches:{params}")
+        data = _client.get("matches", params=params, cache_key=f"matches:{params}", cache_ttl=600)
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
     return data.get("matches", [])
@@ -54,7 +54,7 @@ def get_upcoming_matches(days: int = 7) -> list[dict[str, Any]]:
 def get_match(match_id: int) -> dict[str, Any]:
     """Fetch a single match by id."""
     try:
-        return _client.get(f"matches/{match_id}", cache_key=f"match:{match_id}")
+        return _client.get(f"matches/{match_id}", cache_key=f"match:{match_id}", cache_ttl=300)
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
 
@@ -65,6 +65,7 @@ def get_standings(competition_code: str = "PL") -> list[dict[str, Any]]:
         data = _client.get(
             f"competitions/{competition_code}/standings",
             cache_key=f"standings:{competition_code}",
+            cache_ttl=900,
         )
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
@@ -75,7 +76,7 @@ def get_standings(competition_code: str = "PL") -> list[dict[str, Any]]:
 def get_team(team_id: int) -> dict[str, Any]:
     """Fetch detailed team information."""
     try:
-        return _client.get(f"teams/{team_id}", cache_key=f"team:{team_id}")
+        return _client.get(f"teams/{team_id}", cache_key=f"team:{team_id}", cache_ttl=86400)
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
 
@@ -91,6 +92,7 @@ def get_team_matches(
             f"teams/{team_id}/matches",
             params={"status": status, "limit": limit},
             cache_key=f"team_matches:{team_id}:{status}:{limit}",
+            cache_ttl=1800,
         )
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
@@ -117,7 +119,7 @@ def get_team_standings(team_id: int) -> Optional[dict[str, Any]]:
 def get_competitions() -> list[dict[str, Any]]:
     """Fetch the list of available competitions."""
     try:
-        data = _client.get("competitions", cache_key="competitions")
+        data = _client.get("competitions", cache_key="competitions", cache_ttl=86400)
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
     return data.get("competitions", [])

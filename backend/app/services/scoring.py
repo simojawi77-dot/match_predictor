@@ -10,7 +10,6 @@ from dataclasses import dataclass, field
 from app.models.schemas import Factor
 from app.services.data_collector import MatchRawData, TeamRawData
 from app.services.injury_analyzer import total_injury_penalty
-from app.services.importance_analyzer import analyze_importance
 from app.services.player_analyzer import team_fatigue_score
 
 
@@ -189,36 +188,8 @@ def score_match(raw: MatchRawData) -> ScoreResult:
             home_side=False,
         )
 
-    # 5) Importance factors — converted to points (scaled).
-    for imp in analyze_importance(raw):
-        weight = imp.weight
-        # Bigger importance boosts the favourite slightly.
-        home_bonus = weight * 4.0
-        away_bonus = weight * 2.0
-        result.add_factor(
-            imp.name,
-            home_bonus,
-            "positive" if weight >= 0.5 else "neutral",
-            imp.description,
-            home_side=True,
-        )
-        result.add_factor(
-            imp.name,
-            away_bonus,
-            "neutral",
-            imp.description,
-            home_side=False,
-        )
-
-    # 6) External conditions.
-    if raw.away.goal_difference is not None and raw.away.goal_difference < 0:
-        result.add_factor(
-            "الظروف الخارجية",
-            -3.0,
-            "negative",
-            f"{raw.away.name} يعاني خارج أرضه مؤخراً",
-            home_side=False,
-        )
+    # Importance is reported but not converted into invented home/away
+    # bonuses. No travel penalty without verified travel-load evidence.
 
     return result
 
