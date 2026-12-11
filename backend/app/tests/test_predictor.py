@@ -41,3 +41,16 @@ def test_confidence_bounds():
     pred = predict(raw, result)
     assert 0.05 <= pred.confidence <= 0.95
 
+
+
+def test_draw_probability_is_positive_for_even_match():
+    pred = predict(_raw(), ScoreResult(home_score=5.0, away_score=5.0))
+    assert pred.draw_probability > 0
+    assert pred.home_win_probability == pred.away_win_probability
+
+
+def test_all_three_outcomes_are_possible():
+    pred = predict(_raw(), ScoreResult(home_score=15.0, away_score=5.0))
+    assert pred.home_win_probability > 0
+    assert pred.draw_probability > 0
+    assert pred.away_win_probability > 0
