@@ -20,6 +20,14 @@ class FootballDataError(Exception):
     """Raised when the Football-Data API cannot be reached."""
 
 
+def _checked_get(path: str, **kwargs: Any) -> Any:
+    """Reject missing API keys without spending a provider request."""
+    key = _settings.football_api_key.strip()
+    if not key or key == "your_football_data_key":
+        raise FootballDataError("football_data_api_key_missing")
+    return _client.get(path, **kwargs)
+
+
 def get_matches(
     date_from: date | None = None,
     date_to: date | None = None,
@@ -38,7 +46,7 @@ def get_matches(
         params["status"] = status
 
     try:
-        data = _client.get("matches", params=params, cache_key=f"matches:{params}")
+        data = _checked_get("matches", params=params, cache_key=f"matches:{params}")
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
     return data.get("matches", [])
@@ -48,13 +56,17 @@ def get_upcoming_matches(days: int = 7) -> list[dict[str, Any]]:
     """Fetch matches scheduled within the next ``days`` days."""
     today = date.today()
     date_to = today + timedelta(days=days)
-    return get_matches(date_from=today, date_to=date_to, status="SCHEDULED")
+    # Do not exclude TIMED fixtures. Same one upstream request.
+    return [
+        m for m in get_matches(date_from=today, date_to=date_to)
+        if m.get("status") in ("SCHEDULED", "TIMED")
+    ]
 
 
 def get_match(match_id: int) -> dict[str, Any]:
     """Fetch a single match by id."""
     try:
-        return _client.get(f"matches/{match_id}", cache_key=f"match:{match_id}")
+        return _checked_get(f"matches/{match_id}", cache_key=f"match:{match_id}")
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
 
@@ -62,7 +74,7 @@ def get_match(match_id: int) -> dict[str, Any]:
 def get_standings(competition_code: str = "PL") -> list[dict[str, Any]]:
     """Fetch league standings for a competition."""
     try:
-        data = _client.get(
+        data = _checked_get(
             f"competitions/{competition_code}/standings",
             cache_key=f"standings:{competition_code}",
         )
@@ -75,7 +87,7 @@ def get_standings(competition_code: str = "PL") -> list[dict[str, Any]]:
 def get_team(team_id: int) -> dict[str, Any]:
     """Fetch detailed team information."""
     try:
-        return _client.get(f"teams/{team_id}", cache_key=f"team:{team_id}")
+        return _checked_get(f"teams/{team_id}", cache_key=f"team:{team_id}")
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
 
@@ -87,7 +99,7 @@ def get_team_matches(
 ) -> list[dict[str, Any]]:
     """Fetch the last ``limit`` finished matches for a team."""
     try:
-        data = _client.get(
+        data = _checked_get(
             f"teams/{team_id}/matches",
             params={"status": status, "limit": limit},
             cache_key=f"team_matches:{team_id}:{status}:{limit}",
@@ -117,7 +129,7 @@ def get_team_standings(team_id: int) -> Optional[dict[str, Any]]:
 def get_competitions() -> list[dict[str, Any]]:
     """Fetch the list of available competitions."""
     try:
-        data = _client.get("competitions", cache_key="competitions")
+        data = _checked_get("competitions", cache_key="competitions")
     except ApiError as exc:
         raise FootballDataError(str(exc)) from exc
     return data.get("competitions", [])
