@@ -19,11 +19,28 @@ class APIFootballError(Exception):
 
 
 def get_fixtures(day: date) -> list[dict[str, Any]]:
+    """Retrieve a single day with one request (unless cached)."""
+    return _fetch_fixtures({"date": day.isoformat()}, f"date:{day.isoformat()}")
+
+
+def get_fixtures_between(start: date, end: date) -> list[dict[str, Any]]:
+    """Retrieve a date window with ONE API request to preserve the free quota."""
+    if end < start:
+        raise APIFootballError("Invalid date range: end precedes start")
+    if (end - start).days > 13:
+        raise APIFootballError("Date range must not exceed 14 days")
+    return _fetch_fixtures(
+        {"from": start.isoformat(), "to": end.isoformat()},
+        f"range:{start.isoformat()}:{end.isoformat()}",
+    )
+
+
+def _fetch_fixtures(params: dict[str, str], suffix: str) -> list[dict[str, Any]]:
     settings = get_settings()
     if not settings.api_football_key:
         raise APIFootballError("API_FOOTBALL_KEY is not configured")
 
-    cache_key = f"api_football:v3:fixtures:{day.isoformat()}"
+    cache_key = f"api_football:v3:fixtures:{suffix}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
@@ -32,7 +49,7 @@ def get_fixtures(day: date) -> list[dict[str, Any]]:
     try:
         response = requests.get(
             "https://v3.football.api-sports.io/fixtures",
-            params={"date": day.isoformat()},
+            params=params,
             headers={"x-apisports-key": settings.api_football_key},
             timeout=12,
         )
