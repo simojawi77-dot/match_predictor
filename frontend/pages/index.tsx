@@ -47,6 +47,11 @@ export default function MatchesPage() {
 
       {!loading && !error && data && (
         <>
+          {data.provider === "api_football" && (
+            <div className="mb-4 rounded-lg border border-amber-700/50 bg-amber-950/30 p-3 text-amber-100 text-sm">
+              المباريات جاية من API-Football. التحليل التفصيلي لهاد المصدر مازال ما مربوطش؛ ما غاديش نخلطو معرفات المباريات بين المزودين.
+            </div>
+          )}
           <p className="text-sm text-gray-400 mb-4">
             {data.count} مباراة — اضغط على أي مباراة لتحليلها والتنبؤ بنتيجتها
           </p>
