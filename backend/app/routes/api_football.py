@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/api-football", tags=["api-football"])
 
 
 @router.get("/fixtures")
-def fixtures(day: date = Query(default=None, description="Match date YYYY-MM-DD")):
+def fixtures(day: date | None = Query(default=None, description="Match date YYYY-MM-DD")):
     try:
         return {"provider": "api_football", "date": (day or date.today()).isoformat(),
                 "fixtures": get_fixtures(day or date.today())}
