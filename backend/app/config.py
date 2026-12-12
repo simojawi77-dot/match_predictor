@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     # --- API keys ---
     football_api_key: str = ""
+    api_football_key: str = ""
     news_api_key: str = ""
     the_sports_db_api_key: str = "3"
 
