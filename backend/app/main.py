@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.routes import analysis, matches, standings, teams
+from app.routes import analysis, matches, standings, teams, api_football
 
 settings = get_settings()
 
@@ -43,6 +43,7 @@ app.add_middleware(
 )
 
 app.include_router(matches.router)
+app.include_router(api_football.router)
 app.include_router(analysis.router)
 app.include_router(teams.router)
 app.include_router(standings.router)

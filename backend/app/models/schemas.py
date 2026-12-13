@@ -27,6 +27,7 @@ class MatchScore(BaseModel):
 
 class Match(BaseModel):
     id: int
+    provider: Literal["football_data", "api_football"] = "football_data"
     competition: Optional[str] = None
     competition_code: Optional[str] = None
     season: Optional[str] = None
@@ -43,6 +44,7 @@ class MatchListResponse(BaseModel):
     count: int
     matches: list[Match]
     source: Literal["api", "cache", "mock"] = "api"
+    provider: Literal["football_data", "api_football"] = "football_data"
 
 
 # ---------------------------------------------------------------------------

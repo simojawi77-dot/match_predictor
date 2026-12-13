@@ -22,6 +22,7 @@ export interface TeamInfo {
 
 export interface Match {
   id: number;
+  provider?: "football_data" | "api_football";
   competition?: string | null;
   competition_code?: string | null;
   season?: string | null;
@@ -41,6 +42,7 @@ export interface MatchListResponse {
   count: number;
   matches: Match[];
   source: "api" | "cache" | "mock";
+  provider?: "football_data" | "api_football";
 }
 
 export interface Factor {
