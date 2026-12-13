@@ -70,6 +70,11 @@ def list_matches(
             status_code=503,
             detail="No football provider configured. Set API_FOOTBALL_KEY or FOOTBALL_API_KEY in your local .env and restart backend.",
         )
+    if competition:
+        raise HTTPException(
+            status_code=422,
+            detail="Competition-code filtering requires Football-Data.org; API-Football fallback does not support these codes.",
+        )
 
     try:
         raw_fixtures = get_fixtures_between(start, end)
@@ -80,10 +85,6 @@ def list_matches(
     for fixture in raw_fixtures:
         match = _to_api_football_match(fixture)
         if match is None:
-            continue
-        # API-Football has numeric league IDs, not Football-Data competition codes.
-        # Never apply a code filter to a different provider's ID namespace.
-        if competition:
             continue
         if status and match.status != status:
             continue
